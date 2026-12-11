@@ -1,0 +1,54 @@
+#!/bin/sh
+
+# 1. Set Hostname & Banner to WrtMax
+uci set system.@system[0].hostname='WrtMax'
+uci commit system
+
+if [ -f /etc/openwrt_release ]; then
+    sed -i "s/ImmortalWrt/WrtMax/g" /etc/openwrt_release
+fi
+
+# 2. Remove wan and wan6 interfaces, set LAN IP to 192.168.1.20
+uci -q delete network.wan
+uci -q delete network.wan6
+uci set network.lan.ipaddr='192.168.1.20'
+
+# 3. Merge WAN port (port 4) into LAN switch VLAN 1 for MT7620
+if uci -q get network.@switch_vlan[0] >/dev/null; then
+    uci set network.@switch_vlan[0].ports='0 1 2 3 4 6t'
+    uci -q delete network.@switch_vlan[1]
+fi
+
+# 4. Disable DHCP and DHCPv6 on LAN (Access Point mode)
+uci set dhcp.lan.ignore='1'
+uci set dhcp.lan.dhcpv6='disabled'
+uci set dhcp.lan.ra='disabled'
+
+# 5. Configure 2.4GHz Wireless (AbduRaheem_2G)
+uci set wireless.radio0.disabled='0'
+uci set wireless.radio0.channel='6'
+uci set wireless.radio0.htmode='HT20'
+uci set wireless.radio0.country='US'
+uci set wireless.radio0.txpower='24'
+uci set wireless.default_radio0.ssid='AbduRaheem_2G'
+uci set wireless.default_radio0.encryption='none'
+
+# 6. Configure 5GHz Wireless (AbduRaheem_5G)
+uci set wireless.radio1.disabled='0'
+uci set wireless.radio1.channel='36'
+uci set wireless.radio1.htmode='HT40'
+uci set wireless.radio1.country='US'
+uci set wireless.radio1.txpower='36'
+uci set wireless.default_radio1.ssid='AbduRaheem_5G'
+uci set wireless.default_radio1.encryption='none'
+
+# Commit changes and reload services
+uci commit network
+uci commit dhcp
+uci commit wireless
+
+/etc/init.d/network restart
+/etc/init.d/dnsmasq restart
+wifi reload
+
+exit 0
